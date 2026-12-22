@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e9eee7">
+<meta name="description" content="Un budget personnel simple, privé et local.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Mon Budget</title>
+<style>
+:root{--bg:#f5f4ef;--card:#fff;--ink:#24332d;--muted:#758078;--line:#e6e9e3;--green:#477b62;--sage:#e6eee7;--gold:#d49b50;--red:#b85b52;--shadow:0 10px 30px #23352a0c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:24px 20px 14px;max-width:980px;margin:auto;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:27px;margin:0;letter-spacing:-.7px}h2{font-size:17px;margin:0 0 14px}p{margin:5px 0;color:var(--muted)}button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px 15px;background:var(--green);color:white;font-weight:650;cursor:pointer}button.secondary{background:var(--sage);color:var(--ink)}button.ghost{background:transparent;color:var(--green);padding:7px}
+.wrap{max-width:980px;margin:auto;padding:0 16px 40px}.monthbar{display:flex;align-items:center;gap:12px;margin:4px 0 16px}.monthbar input{max-width:170px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:var(--shadow)}.metric small{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:23px;margin-top:5px;letter-spacing:-.5px}.positive{color:var(--green)}.negative{color:var(--red)}
+.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin-top:14px}.section{margin-top:14px}.bar{height:8px;background:#edf0eb;border-radius:20px;overflow:hidden}.bar span{display:block;height:100%;background:var(--green);border-radius:20px}.cat{margin:13px 0}.catline{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}.tabs{display:flex;gap:7px;overflow:auto;margin:17px 0}.tab{background:transparent;color:var(--muted);border:1px solid var(--line);white-space:nowrap}.tab.active{background:var(--ink);color:white;border-color:var(--ink)}
+.panel{display:none}.panel.active{display:block}.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.field label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px}.field input,.field select,.monthbar input{width:100%;padding:11px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink)}.wide{grid-column:1/-1}.list{margin-top:10px}.item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item b{font-size:14px}.item small{display:block;color:var(--muted)}.amount{font-weight:700;white-space:nowrap}.empty{color:var(--muted);padding:18px 0;text-align:center}.hint{background:#f0f4ef;border-radius:13px;padding:13px;color:#52675a;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.coach{background:#eef3ed;border:1px solid #dfe9df}.muted{color:var(--muted)}.tiny{font-size:12px}.danger{color:var(--red)}footer{text-align:center;color:var(--muted);font-size:12px;margin:25px 0 5px}
+@media(max-width:720px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}header{padding-top:18px}.metric strong{font-size:20px}}
+@media(max-width:420px){.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:14px}}
+</style>
+</head>
+<body>
+<header><div><h1>Mon Budget <span style="font-size:20px">🌿</span></h1><p>Un regard clair sur ton mois.</p></div><button id="installBtn" class="secondary" hidden>Installer</button></header>
+<main class="wrap">
+<div class="monthbar"><button class="secondary" id="prev">‹</button><input id="month" type="month" aria-label="Mois affiché"><button class="secondary" id="next">›</button></div>
+<section class="grid">
+ <div class="card metric"><small>Revenus du mois</small><strong id="income">0 €</strong></div>
+ <div class="card metric"><small>Charges fixes</small><strong id="fixed">0 €</strong></div>
+ <div class="card metric"><small>Dépenses extras</small><strong id="extras">0 €</strong></div>
+ <div class="card metric"><small>Disponible estimé</small><strong id="remaining">0 €</strong></div>
+</section>
+<nav class="tabs">
+<button class="tab active" data-tab="overview">Vue d'ensemble</button><button class="tab" data-tab="fixedPanel">Revenus & fixes</button><button class="tab" data-tab="expensePanel">Ajouter un extra</button><button class="tab" data-tab="reviewPanel">Bilan du mois</button><button class="tab" data-tab="dataPanel">Données</button>
+</nav>
+<section id="overview" class="panel active">
+ <div class="layout">
+  <div class="card"><h2>Mes dépenses variables</h2><div id="categories"></div><div class="hint" id="overviewHint">Ajoute tes premières dépenses pour voir leur répartition.</div></div>
+  <div class="card"><h2>Dernières opérations</h2><div id="recent" class="list"></div><div class="actions"><button id="quickAdd">+ Ajouter une dépense</button></div></div>
+ </div>
+ <div class="card section"><h2>Ton cap du mois</h2><p id="capText">Commence par renseigner tes revenus et charges fixes.</p></div>
+</section>
+<section id="fixedPanel" class="panel">
+ <div class="layout">
+  <div class="card"><h2>Ajouter un revenu</h2><form id="incomeForm"><div class="formgrid">
+   <div class="field"><label>Libellé</label><input name="label" required placeholder="Salaire, aide…"></div><div class="field"><label>Montant (€)</label><input name="amount" type="number" min="0.01" step=".01" required></div>
+   <div class="field"><label>Date</label><input name="date" type="date" required></div><div class="field"><label>Fréquence</label><select name="frequency"><option value="one">Ponctuel</option><option value="monthly">Mensuel</option></select></div>
+   <div class="wide"><button>Enregistrer le revenu</button></div></div></form><div id="incomeList" class="list"></div></div>
+  <div class="card"><h2>Ajouter une charge fixe</h2><form id="fixedForm"><div class="formgrid">
+   <div class="field"><label>Libellé</label><input name="label" required placeholder="Loyer, assurance…"></div><div class="field"><label>Montant (€)</label><input name="amount" type="number" min="0.01" step=".01" required></div>
+   <div class="field"><label>Catégorie</label><select name="category"><option>Logement</option><option>Énergie</option><option>Assurances</option><option>Téléphone / Internet</option><option>Transport</option><option>Crédit</option><option>Abonnements</option><option>Autre</option></select></div>
+   <div class="field"><label>Jour de prélèvement</label><input name="day" type="number" min="1" max="31" placeholder="Ex. 5"></div>
+   <div class="wide"><button>Enregistrer la charge</button></div></div></form><div id="fixedList" class="list"></div></div>
+ </div>
+ <p class="tiny">Les revenus et charges mensuels sont repris automatiquement dans chaque mois. Les éléments ponctuels ne comptent que le mois de leur date.</p>
+</section>
+<section id="expensePanel" class="panel"><div class="card"><h2>Enregistrer une dépense extra</h2><form id="expenseForm"><div class="formgrid">
+ <div class="field"><label>Montant (€)</label><input name="amount" type="number" min=".01" step=".01" required placeholder="Ex. 28,50"></div>
+ <div class="field"><label>Date</label><input name="date" type="date" required></div>
+ <div class="field"><label>Catégorie</label><select name="category"><option>Courses</option><option>Restaurant</option><option>Sorties</option><option>Shopping</option><option>Transport</option><option>Santé</option><option>Maison</option><option>Loisirs</option><option>Imprévu</option><option>Autre</option></select></div>
+ <div class="field"><label>Type Kakeibo</label><select name="kind"><option>Besoin</option><option>Envie</option><option>Culture</option><option>Imprévu</option></select></div>
+ <div class="field wide"><label>Description (facultatif)</label><input name="label" placeholder="Ex. déjeuner avec des amis"></div>
+ <div class="wide"><button>Ajouter la dépense</button></div></div></form></div><div class="card section"><h2>Dépenses du mois sélectionné</h2><div id="expenseList" class="list"></div></div></section>
+<section id="reviewPanel" class="panel"><div class="card"><h2>Bilan de fin de mois</h2><p>Un bilan simple pour repérer les habitudes et ajuster le mois suivant.</p><div id="review"></div><div class="actions"><button id="copyReview">Copier le bilan pour mon coach IA</button></div><p class="tiny">Le bilan est calculé ici. Pour demander une analyse IA, tu peux le copier dans ChatGPT. Aucune donnée n'est envoyée automatiquement.</p></div></section>
+<section id="dataPanel" class="panel"><div class="card"><h2>Sauvegarde et confidentialité</h2><div class="hint">Tes données restent dans le stockage de ce navigateur sur cet appareil. Cette première version n'utilise ni compte bancaire, ni serveur, ni IA externe.</div><div class="actions"><button id="export">Exporter une sauvegarde</button><label class="secondary" style="padding:11px 15px;border-radius:12px;cursor:pointer;background:var(--sage);font-weight:650">Importer une sauvegarde<input id="import" type="file" accept="application/json" hidden></label><button class="secondary" id="print">Imprimer le mois</button></div><p class="tiny">Important : le stockage local peut être effacé si tu supprimes les données du navigateur. Exporte régulièrement une sauvegarde. La synchronisation entre appareils n'est pas encore activée.</p><div class="actions"><button class="secondary danger" id="reset">Effacer toutes les données</button></div></div></section>
+<footer>Mon Budget · Prototype privé · Les montants sont enregistrés localement sur cet appareil.</footer>
+</main>
+<script>
+const KEY='mon-budget-pwa-v1';
+const today=new Date(); const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+let data=load(); let selected=iso(today).slice(0,7); let deferredPrompt=null;
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{incomes:[],fixed:[],expenses:[]}}catch{return {incomes:[],fixed:[],expenses:[]}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function euro(n){return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n||0)}
+function id(){return crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())}
+function monthOf(s){return (s||'').slice(0,7)}
+function dateNow(){return iso(new Date())}
+function activeIncome(){return data.incomes.filter(x=>x.frequency==='monthly'||monthOf(x.date)===selected).reduce((a,x)=>a+Number(x.amount),0)}
+function activeFixed(){return data.fixed.reduce((a,x)=>a+Number(x.amount),0)}
+function activeExpenses(){return data.expenses.filter(x=>monthOf(x.date)===selected)}
+function totalExtras(){return activeExpenses().reduce((a,x)=>a+Number(x.amount),0)}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function row(label,sub,amount,del,sign=''){return `<div class="item"><div><b>${escapeHtml(label)}</b><small>${escapeHtml(sub||'')}</small></div><span class="amount">${sign}${euro(amount)} ${del?`<button class="ghost danger" data-del="${del.type}" data-id="${del.id}" aria-label="Supprimer">✕</button>`:''}</span></div>`}
+function render(){
+ document.getElementById('month').value=selected;
+ const inc=activeIncome(),fix=activeFixed(),ex=totalExtras(),rem=inc-fix-ex;
+ document.getElementById('income').textContent=euro(inc);document.getElementById('fixed').textContent=euro(fix);document.getElementById('extras').textContent=euro(ex);
+ const r=document.getElementById('remaining');r.textContent=euro(rem);r.className=rem<0?'negative':'positive';
+ const exps=activeExpenses();const cats={};exps.forEach(x=>cats[x.category]=(cats[x.category]||0)+Number(x.amount));
+ const catEl=document.getElementById('categories');const entries=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+ catEl.innerHTML=entries.length?entries.map(([k,v])=>`<div class="cat"><div class="catline"><span>${escapeHtml(k)}</span><b>${euro(v)}</b></div><div class="bar"><span style="width:${ex?Math.min(100,v/ex*100):0}%"></span></div></div>`).join(''):'';
+ document.getElementById('overviewHint').style.display=entries.length?'none':'block';
+ document.getElementById('recent').innerHTML=exps.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(x=>row(x.label||x.category,x.date+' · '+x.category,x.amount,{type:'expense',id:x.id},'−')).join('')||'<div class="empty">Aucune dépense enregistrée ce mois-ci.</div>';
+ document.getElementById('capText').textContent=rem>=0?`Après les charges fixes et les extras saisis, il te reste ${euro(rem)} sur les revenus enregistrés.`:`Attention : les dépenses saisies dépassent les revenus disponibles de ${euro(-rem)}.`;
+ document.getElementById('incomeList').innerHTML=data.incomes.map(x=>row(x.label,x.frequency==='monthly'?'Chaque mois':'Ponctuel · '+x.date,x.amount,{type:'income',id:x.id},'+')).join('')||'<div class="empty">Aucun revenu renseigné.</div>';
+ document.getElementById('fixedList').innerHTML=data.fixed.map(x=>row(x.label,x.category+(x.day?' · le '+x.day:'')+' de chaque mois',x.amount,{type:'fixed',id:x.id},'−')).join('')||'<div class="empty">Aucune charge fixe renseignée.</div>';
+ document.getElementById('expenseList').innerHTML=exps.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>row(x.label||x.category,x.date+' · '+x.kind,x.amount,{type:'expense',id:x.id},'−')).join('')||'<div class="empty">Aucune dépense pour ce mois.</div>';
+ const fixed=fix, total=ex, remaining=rem;
+ const sorted=entries.map(([k,v])=>`${k} : ${euro(v)}`).join('\n')||'Aucune dépense variable';
+ document.getElementById('review').innerHTML=`<div class="grid" style="margin-top:14px"><div class="metric"><small>Revenus</small><strong>${euro(inc)}</strong></div><div class="metric"><small>Charges fixes</small><strong>${euro(fixed)}</strong></div><div class="metric"><small>Extras</small><strong>${euro(total)}</strong></div><div class="metric"><small>Solde estimé</small><strong class="${remaining<0?'negative':'positive'}">${euro(remaining)}</strong></div></div><h2 style="margin-top:20px">Détail des extras</h2><p>${sorted.replace(/\n/g,'<br>')}</p><div class="hint" style="margin-top:15px">Piste de réflexion : quelles dépenses t'ont apporté le plus de satisfaction ? Lesquelles souhaites-tu ajuster le mois prochain ?</div>`;
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))}));
+document.getElementById('month').addEventListener('change',e=>{if(e.target.value){selected=e.target.value;render()}});
+function shift(n){let [y,m]=selected.split('-').map(Number);let d=new Date(y,m-1+n,1);selected=iso(d).slice(0,7);render()}
+document.getElementById('prev').onclick=()=>shift(-1);document.getElementById('next').onclick=()=>shift(1);
+document.getElementById('quickAdd').onclick=()=>document.querySelector('[data-tab="expensePanel"]').click();
+function formData(form){return Object.fromEntries(new FormData(form).entries())}
+document.getElementById('incomeForm').addEventListener('submit',e=>{e.preventDefault();let x=formData(e.target);data.incomes.push({...x,id:id(),amount:Number(x.amount)});e.target.reset();e.target.elements.date.value=dateNow();save()});
+document.getElementById('fixedForm').addEventListener('submit',e=>{e.preventDefault();let x=formData(e.target);data.fixed.push({...x,id:id(),amount:Number(x.amount)});e.target.reset();save()});
+document.getElementById('expenseForm').addEventListener('submit',e=>{e.preventDefault();let x=formData(e.target);data.expenses.push({...x,id:id(),amount:Number(x.amount)});e.target.reset();e.target.elements.date.value=dateNow();save();document.querySelector('[data-tab="overview"]').click()});
+document.addEventListener('click',e=>{let b=e.target.closest('[data-del]');if(!b)return;let key={income:'incomes',fixed:'fixed',expense:'expenses'}[b.dataset.del];data[key]=data[key].filter(x=>x.id!==b.dataset.id);save()});
+document.getElementById('export').onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mon-budget-sauvegarde-'+dateNow()+'.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('import').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.incomes)||!Array.isArray(x.fixed)||!Array.isArray(x.expenses))throw Error();if(confirm('Remplacer les données actuelles par cette sauvegarde ?')){data=x;save()}}catch{alert('Fichier de sauvegarde invalide.')}e.target.value=''};
+document.getElementById('reset').onclick=()=>{if(confirm('Effacer définitivement toutes les données de cette application sur cet appareil ?')){data={incomes:[],fixed:[],expenses:[]};save()}};
+document.getElementById('print').onclick=()=>window.print();
+document.getElementById('copyReview').onclick=()=>{let t=`Bilan budget ${selected}\nRevenus : ${euro(activeIncome())}\nCharges fixes : ${euro(activeFixed())}\nDépenses extras : ${euro(totalExtras())}\nSolde estimé : ${euro(activeIncome()-activeFixed()-totalExtras())}\n\nDétail :\n`+Object.entries(activeExpenses().reduce((a,x)=>(a[x.category]=(a[x.category]||0)+Number(x.amount),a),{})).map(([k,v])=>`${k}: ${euro(v)}`).join('\n')+'\n\nAnalyse mes dépenses, repère les tendances et propose des ajustements réalistes sans jugement.';navigator.clipboard?.writeText(t).then(()=>alert('Bilan copié. Tu peux le coller dans ton assistant IA.')).catch(()=>prompt('Copie ce bilan :',t))};
+document.getElementById('incomeForm').elements.date.value=dateNow();document.getElementById('expenseForm').elements.date.value=dateNow();
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;document.getElementById('installBtn').hidden=false});
+document.getElementById('installBtn').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null}else alert('Sur iPhone : bouton Partager puis « Sur l’écran d’accueil ». Sur Android : menu du navigateur puis « Installer l’application ».')};
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>
